@@ -189,6 +189,72 @@ app.post("/api/chat", async (req, res) => {
 
   try {
     rememberImportantFact(userId, message);
+    // CUTIE_SMART_CAPABILITY_HANDLER
+    const isCapabilityQuestion =
+      /কি\s*কি|কী\s*কী|কি\s*করতে\s*পারো|কি\s*কি\s*পারো|তুমি\s*কি\s*পারো|তোমার.*(ফিচার|কাজ)|feature|features|capabilities|what can you do|what are your features|all features|ki ki|ki korte paro|tumi ki paro/i.test(message);
+
+    if (isCapabilityQuestion) {
+      const reply = [
+        "Boss, আমি Cutie AI। আমার অ্যাপের প্রধান Features হলো:",
+        "",
+        "1. Smart AI Chat: AI-এর সঙ্গে স্বাভাবিকভাবে কথা বলতে পারবে। যেমন: আমাকে কোনো প্রশ্ন করা বা সাহায্য চাওয়া।",
+        "",
+        "2. Multilingual Support: বাংলা, হিন্দি ও ইংরেজিতে কথোপকথন করতে পারি।",
+        "",
+        "3. Long-Term Memory: তোমার গুরুত্বপূর্ণ তথ্য ও পছন্দ সংরক্ষণ করতে পারি। যেমন: তোমার পছন্দের রং মনে রাখা।",
+        "",
+        "4. Voice Input: Microphone ও প্রয়োজনীয় permission থাকলে ভয়েসে নির্দেশ দিতে পারবে।",
+        "",
+        "5. AI Voice Reply: Sarvam API এবং internet সক্রিয় থাকলে আমার উত্তর কণ্ঠে শোনাতে পারি।",
+        "",
+        "6. Emotional Conversation: বন্ধুত্বপূর্ণভাবে কথা বলা এবং তোমার অনুভূতি বুঝে সহায়তা করার চেষ্টা করি।",
+        "",
+        "7. Android Device Control: ইনস্টল করা Android অ্যাপে সংশ্লিষ্ট Device Control এবং permission সক্রিয় থাকলে সমর্থিত কাজ করতে পারি।",
+        "",
+        "8. Phone Calling: Android Device Integration ও প্রয়োজনীয় permission থাকলে সমর্থিত কলের নির্দেশ পালন করতে পারি।",
+        "",
+        "9. YouTube Music Control: অ্যাপের YouTube Control integration এবং প্রয়োজনীয় permission কাজ করলে ভয়েস কমান্ডে সমর্থিত গান চালানোর চেষ্টা করতে পারি।",
+        "",
+        "Boss, সব Features সবসময় সক্রিয় নাও থাকতে পারে। কোনো Feature কাজ করছে কি না, সেটি অ্যাপের Integration, API, Internet এবং Permission-এর ওপর নির্ভর করে।",
+        "",
+        "আমি এমন কোনো কাজ সফল হয়েছে বলব না, যেটি সত্যিই সম্পন্ন হয়নি। ❤️"
+      ].join("\n");
+
+      const latest = readMemories();
+      const profile = latest.users[userId] || {
+        facts: [],
+        history: [],
+        createdAt: new Date().toISOString()
+      };
+
+      if (!Array.isArray(profile.history)) {
+        profile.history = [];
+      }
+
+      profile.history.push(
+        {
+          role: "Boss",
+          text: message.slice(0, 2000),
+          time: new Date().toISOString()
+        },
+        {
+          role: "Cutie",
+          text: reply.slice(0, 2000),
+          time: new Date().toISOString()
+        }
+      );
+
+      profile.history = profile.history.slice(-40);
+      profile.updatedAt = new Date().toISOString();
+      latest.users[userId] = profile;
+      saveMemories(latest);
+
+      return res.json({
+        reply,
+        provider: "Cutie AI Feature Handler"
+      });
+    }
+
 
     const data = readMemories();
     const user = data.users[userId] || { facts: [], history: [] };
@@ -211,6 +277,24 @@ PERSONALITY:
 - Reply in Bengali, Hindi or English according to the user's language.
 - Understand emotional context and respond with empathy.
 - Never invent memories or claim to perform actions you cannot perform.
+
+CAPABILITY RESPONSE RULES:
+- You are Cutie AI, a personal Android AI assistant.
+- When Boss asks what you can do, explain these app features:
+1. Smart AI Chat and natural conversation.
+2. Bengali, Hindi and English language support.
+3. Long-term personal memory.
+4. Voice input and AI voice replies.
+5. Emotional conversation and friendly assistance.
+6. Android device controls.
+7. Phone calling through device integration.
+8. YouTube music control through voice commands.
+- Explain what each feature does with a practical example.
+- Device controls, calling and YouTube features must be described as available only when the installed app supports them and required permissions are granted.
+- Never invent features or claim an action succeeded without confirmation.
+- Do not replace the app feature list with generic abilities like information, education or general question answering.
+- If Boss asks for all features, provide a numbered and detailed list.
+- Reply in Bengali by default and address the user as Boss.
 
 SAVED LONG-TERM MEMORY:
 ${memoryContext}

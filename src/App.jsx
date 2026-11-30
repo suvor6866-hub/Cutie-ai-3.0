@@ -4,6 +4,7 @@ import { AppLauncher } from '@capacitor/app-launcher';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 const DeviceControl = registerPlugin('DeviceControl');
 import './App.css';
+import cutieVoiceAvatar from './assets/cutie-live-voice-avatar.png';
 import { createLiveVoice } from './liveVoice';
 
 const features = [
@@ -120,8 +121,31 @@ export default function App() {
 
   const toggleLiveVoice = async () => {
     if (liveVoiceRef.current) {
-      liveVoiceRef.current.stop();
+      try {
+        if (Capacitor.getPlatform() === 'android') {
+          await DeviceControl.stopBackgroundVoice();
+        } else {
+          liveVoiceRef.current.stop();
+        }
+      } catch (error) {
+        console.error('Voice stop error:', error);
+      }
       liveVoiceRef.current = null;
+      setLiveStatus('Voice বন্ধ');
+      return;
+    }
+
+    if (Capacitor.getPlatform() === 'android') {
+      try {
+        await DeviceControl.startBackgroundVoice({
+          url: 'wss://cutie-ai-3-0.onrender.com/live',
+          userId: String(userId || '')
+        });
+        liveVoiceRef.current = { native: true };
+        setLiveStatus('Background Voice চালু');
+      } catch (error) {
+        setLiveStatus('সমস্যা: ' + (error?.message || error));
+      }
       return;
     }
 
@@ -531,7 +555,7 @@ const sendMessage = async (e, voiceText) => {
           </header>
           <div className="voice-center">
             <button className="voice-orb" onClick={toggleLiveVoice}>
-              <span></span>
+              <img src={cutieVoiceAvatar} alt="Cutie Live Voice" />
             </button>
             <h2>হ্যাঁ Boss! 💜</h2>
             <p>{liveStatus}</p>

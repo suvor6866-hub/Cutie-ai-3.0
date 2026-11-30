@@ -25,7 +25,8 @@ import com.getcapacitor.annotation.PermissionCallback;
     permissions = {
         @Permission(alias = "contacts", strings = {Manifest.permission.READ_CONTACTS}),
         @Permission(alias = "sms", strings = {Manifest.permission.READ_SMS}),
-@Permission(alias = "callPhone", strings = {Manifest.permission.CALL_PHONE})
+@Permission(alias = "callPhone", strings = {Manifest.permission.CALL_PHONE}),
+        @Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})
     }
 )
 public class DeviceControlPlugin extends Plugin {
@@ -358,4 +359,54 @@ public class DeviceControlPlugin extends Plugin {
             if (cursor != null) cursor.close();
         }
     }
+
+    // BACKGROUND LIVE VOICE
+    @PluginMethod
+    public void startBackgroundVoice(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "microphoneVoiceCallback");
+            return;
+        }
+        launchBackgroundVoice(call);
+    }
+
+    @PermissionCallback
+    private void microphoneVoiceCallback(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            call.reject("Microphone permission দিতে হবে");
+            return;
+        }
+        launchBackgroundVoice(call);
+    }
+
+    private void launchBackgroundVoice(PluginCall call) {
+        String url = call.getString("url", "");
+        String userId = call.getString("userId", "");
+        if (url.isEmpty()) {
+            call.reject("Live Voice URL পাওয়া যায়নি");
+            return;
+        }
+        Intent intent = new Intent(getContext(), BackgroundVoiceService.class);
+        intent.setAction(BackgroundVoiceService.ACTION_START);
+        intent.putExtra("url", url);
+        intent.putExtra("userId", userId);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26)
+                getContext().startForegroundService(intent);
+            else
+                getContext().startService(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Background Voice চালু করা যায়নি", e);
+        }
+    }
+
+    @PluginMethod
+    public void stopBackgroundVoice(PluginCall call) {
+        Intent intent = new Intent(getContext(), BackgroundVoiceService.class);
+        intent.setAction(BackgroundVoiceService.ACTION_STOP);
+        getContext().startService(intent);
+        call.resolve();
+    }
+
 }
