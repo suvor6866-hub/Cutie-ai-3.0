@@ -81,12 +81,57 @@ export default function App() {
   const [profileName, setProfileName] = useState(() => localStorage.getItem('cutieProfileName') || 'Boss');
   const [profileLanguage, setProfileLanguage] = useState(() => localStorage.getItem('cutieProfileLanguage') || 'বাংলা');
   const [profileVoice, setProfileVoice] = useState(() => localStorage.getItem('cutieProfileVoice') || 'Female');
+  const [proactiveEnabled, setProactiveEnabled] = useState(() => localStorage.getItem('cutieProactiveEnabled') !== 'false');
+const [flirtingEnabled, setFlirtingEnabled] = useState(() => localStorage.getItem('cutieFlirtingEnabled') === 'true');
+const [flirtingStyle, setFlirtingStyle] = useState(() => localStorage.getItem('cutieFlirtingStyle') || 'romantic');
+const [customFlirtingStyle, setCustomFlirtingStyle] = useState(() => localStorage.getItem('cutieCustomFlirtingStyle') || '');
   const saveProfile = () => {
     localStorage.setItem('cutieProfileName', profileName);
     localStorage.setItem('cutieProfileLanguage', profileLanguage);
     localStorage.setItem('cutieProfileVoice', profileVoice);
+    localStorage.setItem('cutieProactiveEnabled', String(proactiveEnabled));
+    localStorage.setItem('cutieFlirtingEnabled', String(flirtingEnabled));
+    localStorage.setItem('cutieFlirtingStyle', flirtingStyle);
+    localStorage.setItem('cutieCustomFlirtingStyle', customFlirtingStyle);
     alert('Profile saved successfully! 💜');
   };
+
+  const speakProactiveGreeting = async (text) => {
+    if (!proactiveEnabled) return;
+    setMessages(prev => [...prev, { id: Date.now(), role: 'cutie', text }]);
+    try {
+      const response = await fetch('https://cutie-ai-3-0.onrender.com/api/voice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      if (!response.ok) return;
+      const url = URL.createObjectURL(await response.blob());
+      const audio = new Audio(url);
+      await new Promise(resolve => {
+        audio.onended = resolve;
+        audio.onerror = resolve;
+        audio.play().catch(resolve);
+      });
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.log('Greeting error:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (!proactiveEnabled || sessionStorage.getItem('cutieProactiveGreetingSession')) return;
+    sessionStorage.setItem('cutieProactiveGreetingSession', '1');
+    const hour = new Date().getHours();
+    const greeting = hour >= 5 && hour < 12
+      ? 'সুপ্রভাত Boss! 💜 আজ কেমন আছো?'
+      : hour >= 18 || hour < 5
+      ? 'শুভ রাত্রি Boss! 💜 আজকের দিন কেমন কাটল?'
+      : 'হ্যালো Boss! 💜 আমি তোমার Cutie। কেমন আছো?';
+    const timer = setTimeout(() => speakProactiveGreeting(greeting), 900);
+    return () => clearTimeout(timer);
+  }, [proactiveEnabled]);
+
 
 
   const startVoice = async () => {
@@ -122,7 +167,8 @@ export default function App() {
   const toggleLiveVoice = async () => {
     if (liveVoiceRef.current) {
       try {
-        if (Capacitor.getPlatform() === 'android') {
+
+  if (Capacitor.getPlatform() === 'android') {
           await DeviceControl.stopBackgroundVoice();
         } else {
           liveVoiceRef.current.stop();
@@ -135,10 +181,16 @@ export default function App() {
       return;
     }
 
-    if (Capacitor.getPlatform() === 'android') {
+    if (proactiveEnabled) {
+        await speakProactiveGreeting('হ্যালো Boss! 💜 আমি Cutie। তোমার সঙ্গে কথা বলতে প্রস্তুত। বলো, কী নিয়ে কথা বলবে?');
+      }
+
+      if (Capacitor.getPlatform() === 'android') {
       try {
         await DeviceControl.startBackgroundVoice({
-          url: 'wss://cutie-ai-3-0.onrender.com/live',
+          url: 'wss://cutie-ai-3-0.onrender.com/live?flirtingEnabled=' + String(flirtingEnabled) +
+          '&flirtingStyle=' + encodeURIComponent(flirtingStyle) +
+          '&customFlirtingStyle=' + encodeURIComponent(customFlirtingStyle),
           userId: String(userId || '')
         });
         liveVoiceRef.current = { native: true };
@@ -151,6 +203,9 @@ export default function App() {
 
     const live = createLiveVoice({
       userId,
+      flirtingEnabled,
+      flirtingStyle,
+      customFlirtingStyle,
       onStatus: setLiveStatus,
       onText: (text) => {
         setMessages(prev => [...prev, {
@@ -401,7 +456,7 @@ const sendMessage = async (e, voiceText) => {
       const response = await fetch('https://cutie-ai-3-0.onrender.com/api/chat', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({message, userId})
+        body: JSON.stringify({message, userId, flirtingEnabled, flirtingStyle, customFlirtingStyle})
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AI request failed');
@@ -669,6 +724,14 @@ const sendMessage = async (e, voiceText) => {
             <div className="avatar">💜</div>
             <h1>My Profile</h1>
             <p>Your Cutie AI Personal Settings</p>
+            <label>
+              <input type="checkbox" checked={proactiveEnabled}
+                onChange={e => {
+                  setProactiveEnabled(e.target.checked);
+                  localStorage.setItem('cutieProactiveEnabled', String(e.target.checked));
+                }} />
+              💜 Cutie নিজে থেকে কথা বলবে (ON/OFF)
+            </label>
             <label>Your Name</label>
             <input value={profileName} onChange={e => setProfileName(e.target.value)} placeholder="Enter your name" />
             <label>Language</label>
@@ -679,6 +742,29 @@ const sendMessage = async (e, voiceText) => {
             <select value={profileVoice} onChange={e => setProfileVoice(e.target.value)}>
               <option value="Female">Female Voice</option><option value="Male">Male Voice</option>
             </select>
+            <div className="flirting-settings">
+              <h3>💕 Flirting Voice Settings</h3>
+              <label>
+                <input type="checkbox" checked={flirtingEnabled}
+                  onChange={e => setFlirtingEnabled(e.target.checked)} />
+                💕 Flirting Mode (ON/OFF)
+              </label>
+              <label>Choose Flirting Style</label>
+              <select value={flirtingStyle} onChange={e => setFlirtingStyle(e.target.value)}>
+                <option value="romantic">💕 Romantic Mode</option>
+                <option value="cute">🥰 Cute Mode</option>
+                <option value="playful">😜 Playful Mode</option>
+                <option value="compliment">🌹 Compliment Mode</option>
+                <option value="night">🌙 Romantic Night Mode</option>
+                <option value="custom">✨ Custom Voice Style</option>
+              </select>
+              <label>Custom Style Instructions</label>
+              <textarea value={customFlirtingStyle}
+                onChange={e => setCustomFlirtingStyle(e.target.value)}
+                placeholder="যেমন: মিষ্টি, রোমান্টিক ও আদুরে ভঙ্গিতে কথা বলবে..."
+                rows={3}
+              />
+            </div>
             <button onClick={saveProfile}>💾 Save Profile</button>
             <p>Cutie AI 3.0 · Personal AI Companion</p>
           </section>

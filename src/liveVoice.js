@@ -1,4 +1,4 @@
-export function createLiveVoice({ userId, onStatus, onText, onError }) {
+export function createLiveVoice({ userId, flirtingEnabled = false, flirtingStyle = "romantic", customFlirtingStyle = "", onStatus, onText, onError }) {
   let ws, stream, audioContext, processor, source;
   let nextPlayTime = 0;
   let stopped = false;
@@ -62,7 +62,12 @@ export function createLiveVoice({ userId, onStatus, onText, onError }) {
       audioContext = new AudioContext();
       await audioContext.resume();
 
-      ws = new WebSocket("wss://cutie-ai-3-0.onrender.com/live?userId=" + encodeURIComponent(userId));
+      const liveUrl = new URL("wss://cutie-ai-3-0.onrender.com/live");
+      liveUrl.searchParams.set("userId", userId || "");
+      liveUrl.searchParams.set("flirtingEnabled", String(flirtingEnabled === true));
+      liveUrl.searchParams.set("flirtingStyle", flirtingStyle || "romantic");
+      liveUrl.searchParams.set("customFlirtingStyle", customFlirtingStyle || "");
+      ws = new WebSocket(liveUrl.toString());
 
       ws.onopen = () => {
         onStatus?.("Connected · কথা বলো Boss 💜");

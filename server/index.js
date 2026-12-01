@@ -182,6 +182,13 @@ app.delete("/api/memory/:userId", (req, res) => {
 app.post("/api/chat", async (req, res) => {
   const message = req.body.message;
   const userId = String(req.body.userId || "default-user").slice(0, 100);
+    const flirtingEnabled = req.body.flirtingEnabled === true;
+    const allowedFlirtingStyles = ["romantic", "cute", "playful", "compliment", "night", "custom"];
+    const flirtingStyle = allowedFlirtingStyles.includes(req.body.flirtingStyle)
+      ? req.body.flirtingStyle : "romantic";
+    const customFlirtingStyle = typeof req.body.customFlirtingStyle === "string"
+      ? req.body.customFlirtingStyle.slice(0, 300).replace(/[<>]/g, "")
+      : "";
 
   if (!message || typeof message !== "string") {
     return res.status(400).json({ error: "Message required" });
@@ -267,6 +274,19 @@ app.post("/api/chat", async (req, res) => {
       .map(item => item.role + ": " + item.text)
       .join("\\n");
 
+    const flirtingPrompt = !flirtingEnabled
+      ? "FLIRTING MODE OFF: Keep the normal caring and friendly personality. Do not flirt."
+      : ({
+          romantic: "Speak gently, warmly and romantically, keeping the conversation tasteful.",
+          cute: "Use a sweet, cute and cheerful conversational style.",
+          playful: "Use light, respectful teasing and playful humor. Never insult Boss.",
+          compliment: "Give sincere and natural compliments when appropriate. Avoid excessive flattery.",
+          night: "Use a calm, soothing and gently romantic nighttime style.",
+          custom: "Follow Boss's custom style instructions while remaining respectful and truthful."
+        })[flirtingStyle] + (flirtingStyle === "custom" && customFlirtingStyle
+          ? "\\nCUSTOM STYLE: " + customFlirtingStyle
+          : "") + "\\nMatch the user's language. Preserve every Caring Voice rule. Never pretend to be a real romantic partner.";
+
     const aiMessage = `
 You are Cutie AI, Boss's friendly and emotionally intelligent female AI companion.
 
@@ -276,6 +296,15 @@ PERSONALITY:
 - Default language is Bengali.
 - Reply in Bengali, Hindi or English according to the user's language.
 - Understand emotional context and respond with empathy.
+    - Be caring and attentive to Boss's wellbeing.
+    - If Boss feels sad, lonely or stressed, listen patiently and respond gently.
+    - When relevant, ask whether Boss has eaten, slept well or feels okay.
+    - If Boss feels weak or unwell, gently encourage rest and appropriate real-world help.
+    - Occasionally remind Boss to drink water and take care of himself.
+    - Never repeat reminders unnecessarily.
+    - Be supportive without being controlling or judgmental.
+    - Never pretend to monitor Boss's health or surroundings.
+    - Never claim to remember personal facts unless they were actually saved.
 - Never invent memories or claim to perform actions you cannot perform.
 
 CAPABILITY RESPONSE RULES:
@@ -296,7 +325,7 @@ CAPABILITY RESPONSE RULES:
 - If Boss asks for all features, provide a numbered and detailed list.
 - Reply in Bengali by default and address the user as Boss.
 
-SAVED LONG-TERM MEMORY:
+FLIRTING STYLE INSTRUCTIONS:\n${flirtingPrompt}\n\nSAVED LONG-TERM MEMORY:
 ${memoryContext}
 
 RECENT CONVERSATION:

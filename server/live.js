@@ -28,6 +28,23 @@ function attachLive(server, memoryHelpers = {}) {
 
       const liveUrl = new URL(req.url, "http://localhost");
       const userId = liveUrl.searchParams.get("userId") || "";
+      const flirtingEnabled = liveUrl.searchParams.get("flirtingEnabled") === "true";
+      const allowedFlirtingStyles = ["romantic", "cute", "playful", "compliment", "night", "custom"];
+      const requestedStyle = liveUrl.searchParams.get("flirtingStyle") || "romantic";
+      const flirtingStyle = allowedFlirtingStyles.includes(requestedStyle) ? requestedStyle : "romantic";
+      const customFlirtingStyle = (liveUrl.searchParams.get("customFlirtingStyle") || "").slice(0, 300).replace(/[<>]/g, "");
+      const flirtingPrompt = !flirtingEnabled
+        ? "FLIRTING MODE OFF. Keep the normal caring and friendly personality."
+        : ({
+            romantic: "Speak gently, warmly and romantically, keeping it tasteful.",
+            cute: "Use a sweet, cute and cheerful conversational style.",
+            playful: "Use light, respectful teasing and playful humor. Never insult Boss.",
+            compliment: "Give sincere and natural compliments when appropriate. Avoid excessive flattery.",
+            night: "Use a calm, soothing and gently romantic nighttime style.",
+            custom: "Follow Boss's custom style instructions while remaining respectful and truthful."
+          })[flirtingStyle] +
+          (flirtingStyle === "custom" && customFlirtingStyle ? "\nCUSTOM STYLE: " + customFlirtingStyle : "") +
+          "\nMatch the user's language. Preserve Caring Voice. Never pretend to be a real human romantic partner.";
       let memoryContext = "";
 
       if (/^[a-zA-Z0-9_-]{1,100}$/.test(userId) && getUserMemory) {
@@ -50,7 +67,7 @@ function attachLive(server, memoryHelpers = {}) {
         config: {
           responseModalities: ["AUDIO"],
           systemInstruction:
-            "You are Cutie AI, Boss's friendly female Bengali companion. Speak warmly and naturally. Call the user Boss. Understand Bengali, Hindi and English. Keep replies conversational." + memoryContext
+            "You are Cutie AI, Boss's friendly female Bengali companion. Speak warmly and naturally. Call the user Boss. Understand Bengali, Hindi and English. Keep replies conversational.\n\n" + flirtingPrompt + memoryContext
         },
         callbacks: {
           onopen: () => {
