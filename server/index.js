@@ -414,6 +414,214 @@ app.post("/api/voice", async (req, res) => {
   }
 });
 
+
+// ===== CUTIE AI: DREAMINA SEEDANCE 2.5 =====
+const ARK_BASE = "https://ark.ap-southeast.bytepluses.com/api/v3";
+
+app.post("/api/seedance/generate", async (req, res) => {
+  try {
+    if (!process.env.ARK_API_KEY) {
+      return res.status(503).json({ error: "ARK_API_KEY missing" });
+    }
+
+    const prompt = req.body.prompt;
+    if (typeof prompt !== "string" || !prompt.trim()) {
+      return res.status(400).json({ error: "Prompt required" });
+    }
+
+    const duration = Number(req.body.duration || 5);
+    if (!Number.isInteger(duration) || duration < 4 || duration > 30) {
+      return res.status(400).json({ error: "Duration must be 4–30 seconds" });
+    }
+
+    const payload = {
+      model: "dreamina-seedance-2-5-260628",
+      content: [{ type: "text", text: prompt.trim().slice(0, 20000) }],
+      duration,
+      ratio: req.body.ratio || "16:9",
+      generate_audio: req.body.generate_audio !== false
+    };
+
+    const response = await fetch(ARK_BASE + "/contents/generations/tasks", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + process.env.ARK_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.error?.message || data.message || "Seedance API request failed"
+      });
+    }
+
+    return res.json(data);
+  } catch (error) {
+    console.error("Seedance create error:", error.message);
+    return res.status(500).json({ error: "Seedance request failed" });
+  }
+});
+
+app.get("/api/seedance/task/:id", async (req, res) => {
+  try {
+    if (!process.env.ARK_API_KEY) {
+      return res.status(503).json({ error: "ARK_API_KEY missing" });
+    }
+
+    const id = req.params.id;
+    if (!id || id.length > 200) {
+      return res.status(400).json({ error: "Valid task ID required" });
+    }
+
+    const response = await fetch(
+      ARK_BASE + "/contents/generations/tasks/" + encodeURIComponent(id),
+      {
+        headers: {
+          "Authorization": "Bearer " + process.env.ARK_API_KEY
+        }
+      }
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.error?.message || data.message || "Task lookup failed"
+      });
+    }
+
+    return res.json(data);
+  } catch (error) {
+    console.error("Seedance status error:", error.message);
+    return res.status(500).json({ error: "Seedance status request failed" });
+  }
+});
+// ===== END SEEDANCE API =====
+
+
+// ===== CUTIE AI: KLING 4.0 API =====
+const KLING_BASE = "https://api-singapore.klingai.com";
+
+app.post("/api/kling/generate", async (req, res) => {
+  try {
+    if (!process.env.KLING_API_KEY)
+      return res.status(503).json({ error: "KLING_API_KEY missing" });
+
+    const prompt = req.body.prompt;
+    if (typeof prompt !== "string" || !prompt.trim())
+      return res.status(400).json({ error: "Prompt required" });
+
+    const response = await fetch(KLING_BASE + "/text-to-video/kling-4.0", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + process.env.KLING_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        prompt: prompt.trim().slice(0, 20000),
+        settings: {
+          duration: Number(req.body.duration || 5),
+          resolution: req.body.resolution || "720p",
+          aspect_ratio: req.body.aspect_ratio || "16:9"
+        }
+      })
+    });
+
+    const data = await response.json();
+    return res.status(response.status).json(data);
+  } catch (error) {
+    console.error("Kling create error:", error.message);
+    return res.status(500).json({ error: "Kling request failed" });
+  }
+});
+
+app.get("/api/kling/task/:id", async (req, res) => {
+  try {
+    if (!process.env.KLING_API_KEY)
+      return res.status(503).json({ error: "KLING_API_KEY missing" });
+
+    const id = req.params.id;
+    if (!id || id.length > 200)
+      return res.status(400).json({ error: "Valid task ID required" });
+
+    const response = await fetch(
+      KLING_BASE + "/tasks?task_ids=" + encodeURIComponent(id),
+      { headers: { "Authorization": "Bearer " + process.env.KLING_API_KEY } }
+    );
+
+    const data = await response.json();
+    return res.status(response.status).json(data);
+  } catch (error) {
+    console.error("Kling status error:", error.message);
+    return res.status(500).json({ error: "Kling status request failed" });
+  }
+});
+
+// ===== CUTIE AI: WAN 3.0 API =====
+const WAN_BASE = "https://wan3.video/api/v1";
+
+app.post("/api/wan/generate", async (req, res) => {
+  try {
+    if (!process.env.WAN_API_KEY)
+      return res.status(503).json({ error: "WAN_API_KEY missing" });
+
+    const prompt = req.body.prompt;
+    if (typeof prompt !== "string" || !prompt.trim())
+      return res.status(400).json({ error: "Prompt required" });
+
+    const duration = Number(req.body.duration || 5);
+    if (!Number.isInteger(duration) || duration < 2 || duration > 30)
+      return res.status(400).json({ error: "Duration must be 2–30 seconds" });
+
+    const response = await fetch(WAN_BASE + "/videos", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + process.env.WAN_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "w3.0-video",
+        prompt: prompt.trim().slice(0, 20000),
+        resolution: req.body.resolution || "720P",
+        duration,
+        aspectRatio: req.body.aspectRatio || "16:9"
+      })
+    });
+
+    const data = await response.json();
+    return res.status(response.status).json(data);
+  } catch (error) {
+    console.error("Wan create error:", error.message);
+    return res.status(500).json({ error: "Wan request failed" });
+  }
+});
+
+app.get("/api/wan/task/:id", async (req, res) => {
+  try {
+    if (!process.env.WAN_API_KEY)
+      return res.status(503).json({ error: "WAN_API_KEY missing" });
+
+    const id = req.params.id;
+    if (!id || id.length > 200)
+      return res.status(400).json({ error: "Valid video ID required" });
+
+    const response = await fetch(
+      WAN_BASE + "/videos/" + encodeURIComponent(id),
+      { headers: { "Authorization": "Bearer " + process.env.WAN_API_KEY } }
+    );
+
+    const data = await response.json();
+    return res.status(response.status).json(data);
+  } catch (error) {
+    console.error("Wan status error:", error.message);
+    return res.status(500).json({ error: "Wan status request failed" });
+  }
+});
+
+// ===== END KLING AND WAN API =====
+
 const http = require("http");
 const attachLive = require("./live");
 const server = http.createServer(app);
